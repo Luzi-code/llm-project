@@ -143,7 +143,16 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
                 f"{RELATION_SIGNATURES}\n"
                 "Семантика связей:\n"
                 "BELONGS_TO — модель относится к продуктовой линейке.\n"
-                "HAS_PART — модель содержит деталь.\n"
+                "HAS_PART — связь строго от Model к Part (каталожный номер P-XXXX).\n"
+                "В разделе «Состав узлов» каждый каталожный номер детали означает "
+                "принадлежность детали указанной модели оборудования.\n"
+                "Для каждого такого номера обязательно создай отдельную связь HAS_PART.\n"
+                "Не заменяй HAS_PART связями IS_A или SUPPLIED_BY: нужны все три связи.\n"
+                "Если указаны модель, компонент, номер детали и поставщик, извлеки три связи:\n"
+                "Model -> HAS_PART -> Part;\n"
+                "Part -> IS_A -> Component;\n"
+                "Part -> SUPPLIED_BY -> Supplier.\n"
+                "Никогда не используй Component как объект HAS_PART.\n"
                 "IS_A — деталь является экземпляром или представителем компонента.\n"
                 "INDICATES — код ошибки указывает на неисправность компонента.\n"
                 "FIXED_BY — ошибка устраняется процедурой/регламентом.\n"
@@ -172,7 +181,11 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
 
     for _ in range(2):
         try:
-            response = llm.chat(messages, json_schema=EXTRACTION_SCHEMA)
+            response = llm.chat(
+                messages,
+                json_schema=EXTRACTION_SCHEMA,
+                max_tokens=4096,
+            )
             data = json.loads(response.content)
 
             if (
