@@ -42,13 +42,16 @@ def build_graph(results: list[ExtractionResult]) -> nx.DiGraph:
             u = relation.subject.node_id
             v = relation.object.node_id
 
+            # Деталь не может заменяться самой собой.
+            if relation.type == "REPLACED_BY" and u == v:
+                continue
+
             if graph.has_edge(u, v) and graph[u][v]["type"] == relation.type:
                 if result.chunk_id not in graph[u][v]["sources"]:
                     graph[u][v]["sources"].append(result.chunk_id)
                     graph[u][v]["weight"] += 1
             else:
-                graph.add_edge(u, v, type=relation.type,
-                            weight=1, sources=[result.chunk_id])
+                graph.add_edge(u, v, type=relation.type, weight=1, sources=[result.chunk_id])
 
     # Встречные REPLACED_BY
     for u, v in list(graph.edges()):
