@@ -23,10 +23,12 @@ def _number(raw: str) -> float:
 def _quantity_named(question: str, qty: object) -> bool:
     if type(qty) is not int or qty <= 0:
         return False
-    # Исключаем числа внутри кодов и денежных сумм.
-    text = re.sub(r"\b[A-Za-zА-Яа-я]+[- ]?\d+[A-Za-zА-Яа-я]?\b", "", question)
-    text = _PRICE.sub("", text)
-    return any(_number(match) == qty for match in re.findall(_NUMBER, text))
+
+    text = _PRICE.sub("", question)
+
+    # Ищем количество, явно указанное с единицей измерения.
+    quantities = _QTY.findall(text)
+    return any(_number(value) == qty for value in quantities)
 
 
 def _trusted_results(results: list[dict]) -> list[dict]:
