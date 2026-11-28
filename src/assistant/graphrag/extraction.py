@@ -1,21 +1,12 @@
 """Извлечение сущностей и связей из чанка. Требование FR-1."""
 
+from assistant.infra.llm import LLMClient
+from assistant.infra.schemas import Chunk, Entity, ExtractionResult, EXTRACTION_SCHEMA, RELATION_SIGNATURES, Relation, ENTITY_TYPES
+from assistant.infra.grounding import find_codes, canonical_name, load_vocabulary, find_names, KINDS, code_type
 import json
 
-from assistant.infra.grounding import KINDS, canonical_name, code_type, find_codes, find_names, load_vocabulary
-from assistant.infra.llm import LLMClient
-from assistant.infra.schemas import (
-    ENTITY_TYPES,
-    EXTRACTION_SCHEMA,
-    RELATION_SIGNATURES,
-    Chunk,
-    Entity,
-    ExtractionResult,
-    Relation,
-)
-
-ex_1 = """миксер AR-210 содержит датчик температуры P-1099:
-                    Ответ модели:  {
+ex_1="""миксер AR-210 содержит датчик температуры P-1099:
+                    Ответ:{
                         "entities": [
                             {"type": "Part", "name": "P-1099"}, {"type":"Model","name":"AR-210"},
                             {"type": "Component", "name": "датчик температуры"}
@@ -29,10 +20,9 @@ ex_1 = """миксер AR-210 содержит датчик температур
                         }
                         """
 
-ex_2 = """#Регламент SP-108: Замена вентилятора испарителя
-                        Регламент SP-108 применяется при ошибке E-24. \
-Ошибка E-24 указывает на отказ узла «вентилятор испарителя». Норма времени – 55 минут."
-                    Ответ модели:  {
+ex_2 = '''#Регламент SP-108: Замена вентилятора испарителя
+                        Регламент SP-108 применяется при ошибке E-24. Ошибка E-24 указывает на отказ узла «вентилятор испарителя». Норма времени – 55 минут."
+                    Ответ:{
                         "entities": [
                             {"type": "ErrorCode", "name": "E-24"},
                             {"type": "Component", "name": "вентилятор испарителя"},
@@ -46,17 +36,16 @@ ex_2 = """#Регламент SP-108: Замена вентилятора исп
                                 "type": "FIXED_BY",
                                 "object_type": "Procedure", "object": "SP-108"},
                         ]
-                    }"""
+                    }'''
 
-ex_3 = """Отчёт о выезде R-2025-026
+ex_3 = '''Отчёт о выезде R-2025-026
 
                         Дата выезда: 27.07.2025. Город: Екатеринбург. Объект: супермаркет «Семейный».
 
                         Оборудование: витрина ar-320. На панели горел код Е-14, обрыв цепи датчика.
 
-                        Диагностика показала отказ узла: датчик температуры. \
-Узел заменён, оборудование запущено, температура вышла на режим за 50 минут.
-            Ответ модели:{
+                        Диагностика показала отказ узла: датчик температуры. Узел заменён, оборудование запущено, температура вышла на режим за 50 минут.
+            Ответ:{
                         "entities": [
                             {"type": "ErrorCode", "name": "Е-14"},
                             {"type": "Component", "name": "датчик температуры"},
@@ -75,12 +64,11 @@ ex_3 = """Отчёт о выезде R-2025-026
 
                     }
 
-"""
+'''
 
-ex_4 = """ Текст: # Сервисный бюллетень SB-2025-07
+ex_4 = ''' Текст: # Сервисный бюллетень SB-2025-07
 P-3126 (реле давления) снята с производства. Вместо неё устанавливается P-3126B.
-Поставщик детали P-3126B – «АвтоматикаСевер». \
-Детали взаимозаменяемы по посадочным местам и разъёмам, доработка оборудования не требуется.
+Поставщик детали P-3126B – «АвтоматикаСевер». Детали взаимозаменяемы по посадочным местам и разъёмам, доработка оборудования не требуется.
 Новые заказы оформляются только на P-3126B.
 Ответ:{
                 "entities": [
@@ -105,8 +93,7 @@ P-3126 (реле давления) снята с производства. Вм�
                 ]
             }
 
-"""
-
+'''
 
 def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
     """Возвращает сущности и связи чанка строго по схеме графа.
@@ -120,72 +107,82 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
     # TODO: запрос к модели, разбор JSON, проверки по тексту чанка и словарю
     result = ExtractionResult(chunk_id=chunk.chunk_id, doc_id=chunk.doc_id)
 
-    vocabulary = load_vocabulary("data/vocabulary.json")
+    vocabulary = load_vocabulary('data/vocabulary.json')
     vocabulary_text = json.dumps(vocabulary, ensure_ascii=False)
 
     codes = set(find_codes(chunk.text))
     names = set(find_names(chunk.text, vocabulary))
 
+    content = (
+    f"Текст документа:\n{chunk.text}\n\n"
+    f"Найденные коды: {sorted(codes)}\n"
+    f"Найденные названия (тип, имя): {sorted(names)}\n"
+    "Используй найденные кандидаты при извлечении."
+        )
+
+    if "Model" in {code_type(code) for code in codes} and "Part" in {code_type(code) for code in codes}:
+        content += (
+            " Если в тексте перечислены детали установленного оборудования, извлекай "
+            "HAS_PART (Модель→Деталь), IS_A (Деталь→Узел) и SUPPLIED_BY (Деталь→Поставщик), "
+            "если эти факты подтверждаются текстом. Модель из заголовка относится к перечню "
+            "деталей, если контекст явно указывает на это."
+        )
+
+    if any(kind == "ErrorCode" for kind, _ in names) or any(code_type(code) == "ErrorCode" for code in codes):
+        content += (
+            " Для кодов ошибок извлекай INDICATES (Ошибка→Узел) и FIXED_BY "
+            "(Ошибка→Регламент), если они подтверждаются текстом. Не меняй направление связей."
+        )
+
+    if any(code_type(code) == "Model" for code in codes):
+        content += (
+            " В отчёте о ремонте связь FAILED направлена от модели оборудования к "
+            "компоненту, отказ которого зафиксирован. Не используй ID отчёта как модель."
+        )
+
     messages = [
-        {
-            "role": "system",
-            "content": (
-                "Извлеки максимально полный набор сущностей и связей из текста. "
-                "При извлечении стремись к полноте: не пропускай факты, "
-                "даже если они выражены косвенно. Один факт может подразумевать "
-                "несколько связей разных типов. "
-                f"Если в тексте встречается последовательность из букв и цифр описанная в {KINDS}, "
-                "это явный указатель на узел, его необходимо добавить. "
-                "Помимо текста анализируй заголовок "
-                "Проверь текст на наличие каждого допустимого типа связи. Возможные виды сущностей:"
-                f"{ENTITY_TYPES}\n"
-                "Возможные виды связей:"
-                f"{RELATION_SIGNATURES}\n"
-                "Семантика связей:\n"
-                "BELONGS_TO — модель относится к продуктовой линейке.\n"
-                "HAS_PART — связь строго от Model к Part (каталожный номер P-XXXX).\n"
-                "В разделе «Состав узлов» каждый каталожный номер детали означает "
-                "принадлежность детали указанной модели оборудования.\n"
-                "Для каждого такого номера обязательно создай отдельную связь HAS_PART.\n"
-                "Не заменяй HAS_PART связями IS_A или SUPPLIED_BY: нужны все три связи.\n"
-                "Если указаны модель, компонент, номер детали и поставщик, извлеки три связи:\n"
-                "Model -> HAS_PART -> Part;\n"
-                "Part -> IS_A -> Component;\n"
-                "Part -> SUPPLIED_BY -> Supplier.\n"
-                "Никогда не используй Component как объект HAS_PART.\n"
-                "IS_A — деталь является экземпляром или представителем компонента.\n"
-                "INDICATES — код ошибки указывает на неисправность компонента.\n"
-                "FIXED_BY — ошибка устраняется процедурой/регламентом.\n"
-                "REPLACED_BY — деталь заменяется другой деталью.\n"
-                "SUPPLIED_BY — деталь поставляется поставщиком.\n"
-                "FAILED — у модели отказал компонент.\n"
-                f"Допустимые названия сущностей: {vocabulary_text}\n"
-                f"""Пример 1: {ex_1}
+            {
+                "role": "system",
+                "content": (
+                    "Извлеки максимально полный набор сущностей и связей из текста. "
+                    "Не пропускай связи, "
+                    "даже если они выражены косвенно. Один текст может подразумевать "
+                    "несколько связей разных типов. "
+                    "Проверь текст на наличие каждого допустимого типа связи. Возможные виды сущностей:"
+                    f"{ENTITY_TYPES}\n"
+                    f"Допустимые названия сущностей ProductLine, Component, Supplier: {vocabulary_text}\n"
+                    f"Если в тексте встречается последовательность из букв и цифр описанная в {KINDS}, это явный указатель на сущность из Model, Part, ErrorCode или Procedure. Их всех нужно добавить"
+                    "Помимо текста анализируй заголовок "
+                    "Возможные виды связей:"
+                    f"{RELATION_SIGNATURES}\n"
+                    "Семантика связей:\n"
+                    "BELONGS_TO — модель относится к продуктовой линейке.\n"
+                    "HAS_PART — модель содержит деталь.\n"
+                    "IS_A — деталь является экземпляром или представителем компонента.\n"
+                    "INDICATES — код ошибки указывает на неисправность компонента.\n"
+                    "FIXED_BY — ошибка устраняется процедурой/регламентом.\n"
+                    "REPLACED_BY — деталь заменяется другой деталью.\n"
+                    "SUPPLIED_BY — деталь поставляется поставщиком.\n"
+                    "FAILED — у модели отказал компонент.\n"
+                    "Все связи должны быть добавлены"
+                    f'''Пример 1: {ex_1}
                         Пример 2: {ex_2}
                         Пример 3: {ex_3}
                         Пример 4: {ex_4}
-"""
-            ),
-        },
-        {
-            "role": "user",
-            "content": (
-                f"Текст документа:\n{chunk.text}\n\n"
-                f"Найденные коды: {sorted(codes)}\n"
-                f"Найденные названия (тип, имя): {sorted(names)}\n"
-                "Используй найденные кандидаты при извлечении, но не создавай связи "
-                "только на основании совместного присутствия сущностей."
-            ),
-        },
-    ]
+'''
+                    
 
+                )
+            },
+            {
+                "role": "user",
+                "content": content,
+            },
+        ]
+    
     for _ in range(2):
         try:
-            response = llm.chat(
-                messages,
-                json_schema=EXTRACTION_SCHEMA,
-                max_tokens=4096,
-            )
+            response = llm.chat(messages, json_schema=EXTRACTION_SCHEMA, max_tokens=4096)
             data = json.loads(response.content)
 
             if (
@@ -198,12 +195,10 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
             break
 
         except Exception as exc:
-            messages.append(
-                {
-                    "role": "user",
-                    "content": f"Исправь предыдущий ответ. Ошибка: {exc}",
-                }
-            )
+            messages.append({
+                "role": "user",
+                "content": f"Исправь предыдущий ответ. Ошибка: {exc}",
+            })
     else:
         return result
 
@@ -213,26 +208,31 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
         actual = (item["subject_type"], item["object_type"])
 
         if expected != actual and expected == actual[::-1]:
-            item["subject_type"], item["object_type"] = (item["object_type"], item["subject_type"])
+            item["subject_type"], item["object_type"] = (
+                item["object_type"], item["subject_type"]
+            )
             item["subject"], item["object"] = item["object"], item["subject"]
-
+            
     dropped_entities = set()
     entity_candidates = list(data["entities"])
 
-    entity_candidates.extend({"type": code_type(code), "name": code} for code in codes)
+    entity_candidates.extend(
+        {"type": code_type(code), "name": code}
+        for code in codes
+    )
 
-    entity_candidates.extend({"type": kind, "name": name} for kind, name in names)
+    entity_candidates.extend(
+        {"type": kind, "name": name}
+        for kind, name in names
+    )
 
     code_types = ("Model", "Part", "ErrorCode", "Procedure")
 
     for item in entity_candidates:
         name = canonical_name(item["type"], item["name"], vocabulary)
 
-        if (
-            name is None
-            or (item["type"] in code_types and name not in codes)
-            or (item["type"] not in code_types and (item["type"], name) not in names)
-        ):
+        if name is None or (item["type"] in code_types and name not in codes) or (
+            item["type"] not in code_types and (item["type"], name) not in names):
             dropped_name = name if name is not None else item["name"].strip().casefold()
             dropped_entities.add((item["type"], dropped_name))
             continue
@@ -249,14 +249,20 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
         subject_name = canonical_name(item["subject_type"], item["subject"], vocabulary)
         object_name = canonical_name(item["object_type"], item["object"], vocabulary)
 
-        subject_valid = subject_name is not None and (
-            (item["subject_type"] in code_types and subject_name in codes)
-            or (item["subject_type"] not in code_types and (item["subject_type"], subject_name) in names)
+        subject_valid = (
+            subject_name is not None
+            and (
+                (item["subject_type"] in code_types and subject_name in codes)
+                or (item["subject_type"] not in code_types and (item["subject_type"], subject_name) in names)
+            )
         )
 
-        object_valid = object_name is not None and (
-            (item["object_type"] in code_types and object_name in codes)
-            or (item["object_type"] not in code_types and (item["object_type"], object_name) in names)
+        object_valid = (
+            object_name is not None
+            and (
+                (item["object_type"] in code_types and object_name in codes)
+                or (item["object_type"] not in code_types and (item["object_type"], object_name) in names)
+            )
         )
 
         subject = Entity(item["subject_type"], subject_name) if subject_valid else None
@@ -275,6 +281,9 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
         if not subject or not object_ or not relation.matches_schema():
             result.dropped += 1
             continue
-    result.relations = sorted(relations, key=lambda r: (r.subject.node_id, r.type, r.object.node_id))
+    result.relations = sorted(
+        relations,
+        key=lambda r: (r.subject.node_id, r.type, r.object.node_id)
+    )
 
     return result
