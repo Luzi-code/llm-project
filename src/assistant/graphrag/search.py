@@ -6,7 +6,7 @@ from itertools import combinations
 import networkx as nx
 
 from assistant.infra.grounding import code_type, find_codes, find_names
-from assistant.infra.llm import LLMClient
+from assistant.infra.llm import LLMClient, LLMError
 from assistant.infra.schemas import MAP_SCHEMA, Answer, KnowledgeBase
 
 REFUSAL = "В базе знаний не найдено достаточно данных для ответа."
@@ -41,17 +41,20 @@ def local_search(question: str, kb: KnowledgeBase, llm: LLMClient) -> Answer:
                 for u, v in zip(path[:-1], path[1:], strict=True):
                     add_edge(u, v)
 
-        pending = sorted({node for edge in edges for node in edge if graph.nodes[node]["type"] == "Part"})
-        visited = set()
-        while pending:
-            node = pending.pop()
-            if node in visited:
-                continue
-            visited.add(node)
-            for target, attrs in graph[node].items():
-                if attrs["type"] == "REPLACED_BY":
-                    edges.add((node, target))
-                    pending.append(target)
+    pending = sorted(
+        {node for edge in edges for node in edge if graph.nodes[node]["type"] == "Part"}
+        | {node for node in anchors if graph.nodes[node]["type"] == "Part"}
+    )
+    visited = set()
+    while pending:
+        node = pending.pop()
+        if node in visited:
+            continue
+        visited.add(node)
+        for target, attrs in graph[node].items():
+            if attrs["type"] == "REPLACED_BY":
+                edges.add((node, target))
+                pending.append(target)
 
     facts = []
     sources = set()
@@ -96,22 +99,24 @@ def global_search(question: str, kb: KnowledgeBase, llm: LLMClient) -> Answer:
     partials = []
     sources = set()
     for community in kb.communities:
-        reply = llm.chat(
-            [
-                {
-                    "role": "system",
-                    "content": (
-                        "Ответь только по сводке. Оцени полезность ответа от 0 до 10. "
-                        "Если данных для ответа нет, поставь 0."
-                    ),
-                },
-                {"role": "user", "content": f"Сводка:\n{community.summary}\n\nВопрос: {question}"},
-            ],
-            json_schema=MAP_SCHEMA,
-        )
+        if not community.summary.strip():
+            continue
         try:
+            reply = llm.chat(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Ответь только по сводке. Оцени полезность ответа от 0 до 10. "
+                            "Если данных для ответа нет, поставь 0."
+                        ),
+                    },
+                    {"role": "user", "content": f"Сводка:\n{community.summary}\n\nВопрос: {question}"},
+                ],
+                json_schema=MAP_SCHEMA,
+            )
             data = json.loads(reply.content)
-        except (ValueError, TypeError):
+        except (LLMError, ValueError, TypeError):
             continue
         if not isinstance(data, dict):
             continue
@@ -127,18 +132,26 @@ def global_search(question: str, kb: KnowledgeBase, llm: LLMClient) -> Answer:
     if not partials:
         return Answer(REFUSAL, refused=True)
 
-    reply = llm.chat(
-        [
-            {
-                "role": "system",
-                "content": (
-                    "Объедини частичные ответы без выдуманных фактов и чисел. "
-                    "Если данных недостаточно, напиши: в базе знаний не найдено."
-                ),
-            },
-            {"role": "user", "content": "\n".join(partials) + f"\n\nВопрос: {question}"},
-        ]
-    )
+    try:
+        reply = llm.chat(
+            [
+                {
+                    "role": "system",
+                    "content": (
+                        "Объедини частичные ответы без выдуманных фактов и чисел. "
+                        "Если данных недостаточно, напиши: в базе знаний не найдено."
+                    ),
+                },
+                {"role": "user", "content": "\n".join(partials) + f"\n\nВопрос: {question}"},
+            ]
+        )
+    except LLMError:
+        return Answer(
+            text="Не удалось объединить частичные ответы:\n\n" + "\n\n".join(partials),
+            sources=sorted(sources),
+            refused=False,
+        )
+
     return Answer(
         reply.content or REFUSAL,
         sorted(sources),

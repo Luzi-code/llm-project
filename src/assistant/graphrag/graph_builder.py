@@ -2,7 +2,7 @@
 
 import networkx as nx
 
-from assistant.infra.schemas import ExtractionResult
+from assistant.infra.schemas import Entity, ExtractionResult
 
 
 def build_graph(results: list[ExtractionResult]) -> nx.DiGraph:
@@ -18,18 +18,18 @@ def build_graph(results: list[ExtractionResult]) -> nx.DiGraph:
     graph = nx.DiGraph()
     conflicts = 0
 
+    def add_entity(entity: Entity, chunk_id: str) -> None:
+        node_id = entity.node_id
+        if not graph.has_node(node_id):
+            graph.add_node(node_id, type=entity.type, name=entity.name, sources=[])
+        sources = graph.nodes[node_id]["sources"]
+        if chunk_id not in sources:
+            sources.append(chunk_id)
+
     # Узлы
     for result in results:
         for entity in result.entities:
-            if not graph.has_node(entity.node_id):
-                graph.add_node(
-                    entity.node_id,
-                    type=entity.type,
-                    name=entity.name,
-                    sources=[],
-                )
-            if result.chunk_id not in graph.nodes[entity.node_id]["sources"]:
-                graph.nodes[entity.node_id]["sources"].append(result.chunk_id)
+            add_entity(entity, result.chunk_id)
 
     # Рёбра
     for result in results:
@@ -37,24 +37,21 @@ def build_graph(results: list[ExtractionResult]) -> nx.DiGraph:
             if not relation.matches_schema():
                 continue
 
+            add_entity(relation.subject, result.chunk_id)
+            add_entity(relation.object, result.chunk_id)
             u = relation.subject.node_id
             v = relation.object.node_id
 
-            if not graph.has_node(u):
-                graph.add_node(u, type=relation.subject.type,
-                            name=relation.subject.name, sources=[])
-
-            if not graph.has_node(v):
-                graph.add_node(v, type=relation.object.type,
-                            name=relation.object.name, sources=[])
+            # Деталь не может заменяться самой собой.
+            if relation.type == "REPLACED_BY" and u == v:
+                continue
 
             if graph.has_edge(u, v) and graph[u][v]["type"] == relation.type:
                 if result.chunk_id not in graph[u][v]["sources"]:
                     graph[u][v]["sources"].append(result.chunk_id)
                     graph[u][v]["weight"] += 1
             else:
-                graph.add_edge(u, v, type=relation.type,
-                            weight=1, sources=[result.chunk_id])
+                graph.add_edge(u, v, type=relation.type, weight=1, sources=[result.chunk_id])
 
     # Встречные REPLACED_BY
     for u, v in list(graph.edges()):
