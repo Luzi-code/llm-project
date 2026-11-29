@@ -4,7 +4,7 @@ import json
 import re
 from collections.abc import Callable
 
-from assistant.agent.tools import TOOL_SCHEMAS, AgentTools
+from assistant.agent.tools import TOOL_SCHEMAS, WAREHOUSES, AgentTools
 from assistant.graphrag.search import REFUSAL, is_refusal
 from assistant.infra.erp_client import ErpUnavailable
 from assistant.infra.grounding import find_codes, normalize_code
@@ -155,6 +155,146 @@ def _grounded(answer: str, question: str, results: list[dict]) -> bool:
             return False
 
     return True
+
+
+def _requested_warehouses(question: str) -> set[str]:
+    """Определяет упомянутые в запросе склады."""
+    patterns = {
+        "Москва": r"\bмоскв[ауыое]\b",
+        "Санкт-Петербург": r"\bсанкт[- ]петербург(?:а|е|у|ом)?\b",
+        "Казань": r"\bказан(?:ь|и|ью)\b",
+        "Новосибирск": r"\bновосибирск(?:а|е|у|ом)?\b",
+    }
+
+    return {
+        warehouse
+        for warehouse in WAREHOUSES
+        if re.search(
+            patterns.get(
+                warehouse,
+                rf"\b{re.escape(warehouse)}\b",
+            ),
+            question,
+            re.I,
+        )
+    }
+
+
+def _price_comparison(
+    question: str,
+    results: list[dict],
+) -> str | None:
+    """Формирует проверяемое сравнение цен двух деталей."""
+    text = question.casefold()
+
+    # Не подменяем ответы на смешанные и транзакционные запросы.
+    if re.search(
+        r"\b(?:заказ\w*|заявк\w*|куп\w*|оформ\w*|"
+        r"совместим\w*|подход\w*|замен\w*|аналог\w*|"
+        r"поставщик\w*|регламент\w*|ремонт\w*|"
+        r"характеристик\w*|производств\w*|"
+        r"причин\w*|ошибк\w*|неисправност\w*|"
+        r"суммар\w*|общ\w*|процент\w*|кратност\w*)\b",
+        text,
+    ):
+        return None
+
+    if any(not code.startswith("P-") for code in find_codes(question)):
+        return None
+
+    if not re.search(r"\b(?:сравн\w*|дешевле|дороже|разниц\w*)\b", text):
+        return None
+
+    if not re.search(r"\b(?:цен\w*|стоимост\w*|дешевле|дороже)\b", text):
+        return None
+
+    parts = [code for code in find_codes(question) if code.startswith("P-")]
+
+    if len(parts) != 2:
+        return None
+
+    prices: dict[str, int | float] = {}
+
+    for result in results:
+        part = result.get("part_id")
+        price = result.get("price_rub")
+
+        if part in parts and type(price) in (int, float) and price >= 0 and not result.get("error"):
+            if part in prices and prices[part] != price:
+                return None
+
+            prices[part] = price
+
+    if any(part not in prices for part in parts):
+        return None
+
+    first, second = parts
+    difference = abs(prices[first] - prices[second])
+
+    def format_price(value: int | float) -> str:
+        return f"{value:,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")
+
+    lines = [
+        f"{first}: {format_price(prices[first])} руб.",
+        f"{second}: {format_price(prices[second])} руб.",
+    ]
+
+    if difference == 0:
+        lines.append("Стоимость обеих деталей одинакова.")
+    else:
+        cheaper = min(parts, key=lambda part: prices[part])
+        expensive = max(parts, key=lambda part: prices[part])
+
+        lines.append(f"Деталь {cheaper} дешевле детали {expensive} на {format_price(difference)} руб.")
+    # Добавляем складские остатки, если пользователь их запросил.
+    if re.search(
+        r"\b(?:склад\w*|остат\w*|наличи\w*|количеств\w*)\b",
+        text,
+    ):
+        stocks: dict[str, dict[str, int]] = {}
+
+        for result in results:
+            part = result.get("part_id")
+            warehouse = result.get("warehouse")
+            qty = result.get("qty")
+
+            if (
+                part in parts
+                and isinstance(warehouse, str)
+                and warehouse
+                and type(qty) is int
+                and qty >= 0
+                and not result.get("error")
+            ):
+                stock = stocks.setdefault(warehouse, {})
+
+                if part in stock and stock[part] != qty:
+                    return None
+
+                stock[part] = qty
+
+        # Сравниваем остатки только на одном и том же складе.
+        complete_stocks = {
+            warehouse: stock for warehouse, stock in stocks.items() if all(part in stock for part in parts)
+        }
+
+        requested = _requested_warehouses(question)
+
+        if len(requested) != 1:
+            return None
+
+        warehouse = next(iter(requested))
+
+        if warehouse not in complete_stocks:
+            return None
+
+        stock = complete_stocks[warehouse]
+
+        lines.append(f"\nОстатки на складе «{warehouse}»:")
+
+        for part in parts:
+            lines.append(f"{part}: {stock[part]} шт.")
+    return "\n".join(lines)
 
 
 def run_agent(
@@ -344,7 +484,21 @@ def run_agent(
         limit_reached = True
         messages.append({"role": "user", "content": "Лимит шагов исчерпан. Ответь только по полученным данным."})
         output.answer = llm.chat(messages).content
-    if not _grounded(output.answer, question, results):
+    comparison = None
+
+    if (
+        not limit_reached
+        and not confirm
+        and not output.needs_confirmation
+        and not any(step.error for step in output.steps)
+        and all(step.tool in {"get_price", "check_stock"} for step in output.steps)
+        and not _grounded(output.answer, question, results)
+    ):
+        comparison = _price_comparison(question, results)
+
+    if comparison is not None:
+        output.answer = comparison
+    if comparison is None and not _grounded(output.answer, question, results):
         messages.append({"role": "assistant", "content": output.answer})
         messages.append(
             {"role": "user", "content": "Исправь ответ: используй только подтверждённые коды, цены и остатки."}
