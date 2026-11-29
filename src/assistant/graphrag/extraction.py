@@ -342,6 +342,11 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
     relations = set()
 
     for item in data["relations"]:
+        # Зарегистрированные отказы извлекаются только из сервисных отчётов.
+        if item["type"] == "FAILED" and not chunk.doc_id.startswith("report_"):
+            result.dropped += 1
+            continue
+
         subject_name = canonical_name(item["subject_type"], item["subject"], vocabulary)
         object_name = canonical_name(item["object_type"], item["object"], vocabulary)
 

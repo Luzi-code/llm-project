@@ -286,7 +286,7 @@ def run_agent(
         if not _grounded(output.answer, question, results):
             output.answer = "В базе знаний не найдено подтверждения ответа."
             output.refused = True
-    if results and all(r.get("refused", False) for r in results):
+    if results and all(r.get("refused", False) and not r.get("facts") for r in results):
         output.refused = True
 
     if not output.answer.strip():

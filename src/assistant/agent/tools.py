@@ -66,6 +66,99 @@ def _erp_call(method: Callable, **kwargs) -> dict:
         return {"error": f"ERP отклонила запрос: {exc}"}
 
 
+def _derive_facts(facts: list[str]) -> list[str]:
+    """Вычисляет производные факты из подтверждённых отношений графа."""
+    relations: dict[str, set[tuple[str, str]]] = {
+        "INDICATES": set(),
+        "HAS_PART": set(),
+        "IS_A": set(),
+        "REPLACED_BY": set(),
+        "BELONGS_TO": set(),
+    }
+
+    for fact in facts:
+        match = re.fullmatch(
+            r"(.+?)\s+-([A-Z_]+)->\s+(.+)",
+            fact.strip(),
+        )
+        if not match:
+            continue
+
+        source, relation, target = match.groups()
+
+        if relation in relations:
+            relations[relation].add((source.strip(), target.strip()))
+
+    parts_by_model: dict[str, set[str]] = {}
+    types_by_part: dict[str, set[str]] = {}
+    replacements: dict[str, set[str]] = {}
+    models_by_line: dict[str, set[str]] = {}
+
+    for model, part in relations["HAS_PART"]:
+        parts_by_model.setdefault(model, set()).add(part)
+
+    for part, component in relations["IS_A"]:
+        types_by_part.setdefault(part, set()).add(component)
+
+    for old_part, new_part in relations["REPLACED_BY"]:
+        replacements.setdefault(old_part, set()).add(new_part)
+
+    for model, line in relations["BELONGS_TO"]:
+        models_by_line.setdefault(line, set()).add(model)
+
+    def final_part(part: str) -> str | None:
+        visited: set[str] = set()
+
+        while part in replacements:
+            if part in visited:
+                return None
+
+            visited.add(part)
+            candidates = replacements[part]
+
+            if len(candidates) != 1:
+                return None
+
+            part = next(iter(candidates))
+
+        return part
+
+    derived: list[str] = []
+
+    for error, component in sorted(relations["INDICATES"]):
+        for model, parts in sorted(parts_by_model.items()):
+            matching = {part for part in parts if component in types_by_part.get(part, set())}
+
+            if len(matching) != 1:
+                continue
+
+            original = next(iter(matching))
+            current = final_part(original)
+
+            if current is None:
+                continue
+
+            derived.append(
+                f"Ошибка {error} на модели {model}: "
+                f"компонент — {component}; "
+                f"исходная деталь — {original}; "
+                f"деталь для заказа по известным связям — {current}."
+            )
+
+    for line, models in sorted(models_by_line.items()):
+        original_parts = {part for model in models for part in parts_by_model.get(model, set())}
+
+        discontinued = original_parts & replacements.keys()
+
+        if discontinued:
+            derived.append(
+                f"Подтверждённые снятые с производства детали "
+                f"из исходного состава линейки «{line}»: " + ", ".join(sorted(discontinued)) + "."
+            )
+
+    return derived
+
+
 def build_tools(kb: KnowledgeBase, llm: LLMClient, erp: ErpClient) -> dict[str, Callable[..., dict]]:
     """Возвращает пять инструментов с проверкой аргументов."""
 
@@ -73,7 +166,14 @@ def build_tools(kb: KnowledgeBase, llm: LLMClient, erp: ErpClient) -> dict[str, 
         if not _valid_text(question):
             return {"error": "Вопрос должен быть непустой строкой"}
         result = local_search(question, kb, llm)
-        return {"answer": result.text, "facts": result.facts, "sources": result.sources, "refused": result.refused}
+        derived = _derive_facts(result.facts)
+
+        return {
+            "answer": result.text,
+            "facts": result.facts + derived,
+            "sources": result.sources,
+            "refused": result.refused,
+        }
 
     def summarize_topic(question: str) -> dict:
         if not _valid_text(question):
