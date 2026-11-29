@@ -547,51 +547,6 @@
       ]
     },
     {
-      "id": "Part:P-1010",
-      "type": "Part",
-      "name": "P-1010",
-      "sources": [
-        "manual_AR-210.md#0",
-        "manual_AR-220.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-1018",
-      "type": "Part",
-      "name": "P-1018",
-      "sources": [
-        "manual_AR-210.md#0",
-        "manual_AR-220.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-1022",
-      "type": "Part",
-      "name": "P-1022",
-      "sources": [
-        "manual_AR-210.md#0",
-        "manual_AR-220.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-1026",
-      "type": "Part",
-      "name": "P-1026",
-      "sources": [
-        "manual_AR-210.md#0",
-        "manual_AR-220.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-1050",
-      "type": "Part",
-      "name": "P-1050",
-      "sources": [
-        "manual_AR-210.md#0",
-        "manual_AR-220.md#0"
-      ]
-    },
-    {
       "id": "Component:контроллер",
       "type": "Component",
       "name": "контроллер",
@@ -639,6 +594,51 @@
         "manual_AR-320.md#0",
         "manual_AR-320.md#1",
         "procedure_SP-109.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-1010",
+      "type": "Part",
+      "name": "P-1010",
+      "sources": [
+        "manual_AR-210.md#0",
+        "manual_AR-220.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-1018",
+      "type": "Part",
+      "name": "P-1018",
+      "sources": [
+        "manual_AR-210.md#0",
+        "manual_AR-220.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-1022",
+      "type": "Part",
+      "name": "P-1022",
+      "sources": [
+        "manual_AR-210.md#0",
+        "manual_AR-220.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-1026",
+      "type": "Part",
+      "name": "P-1026",
+      "sources": [
+        "manual_AR-210.md#0",
+        "manual_AR-220.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-1050",
+      "type": "Part",
+      "name": "P-1050",
+      "sources": [
+        "manual_AR-210.md#0",
+        "manual_AR-220.md#0"
       ]
     },
     {
@@ -1118,9 +1118,9 @@
       ]
     },
     {
-      "id": "Part:P-2114",
+      "id": "Part:P-2154",
       "type": "Part",
-      "name": "P-2114",
+      "name": "P-2154",
       "sources": [
         "manual_BZ-210.md#0",
         "manual_BZ-220.md#0"
@@ -1163,9 +1163,9 @@
       ]
     },
     {
-      "id": "Part:P-2154",
+      "id": "Part:P-2114",
       "type": "Part",
-      "name": "P-2154",
+      "name": "P-2114",
       "sources": [
         "manual_BZ-210.md#0",
         "manual_BZ-220.md#0"
@@ -3502,8 +3502,8 @@
       ]
     },
     {
-      "source": "Part:P-2114",
-      "target": "Component:вентилятор конденсатора",
+      "source": "Part:P-2154",
+      "target": "Component:нагреватель оттайки",
       "type": "IS_A",
       "weight": 2,
       "sources": [
@@ -3512,8 +3512,8 @@
       ]
     },
     {
-      "source": "Part:P-2114",
-      "target": "Supplier:ВентПром",
+      "source": "Part:P-2154",
+      "target": "Supplier:ТермоПрибор",
       "type": "SUPPLIED_BY",
       "weight": 2,
       "sources": [
@@ -3602,8 +3602,8 @@
       ]
     },
     {
-      "source": "Part:P-2154",
-      "target": "Component:нагреватель оттайки",
+      "source": "Part:P-2114",
+      "target": "Component:вентилятор конденсатора",
       "type": "IS_A",
       "weight": 2,
       "sources": [
@@ -3612,8 +3612,8 @@
       ]
     },
     {
-      "source": "Part:P-2154",
-      "target": "Supplier:ТермоПрибор",
+      "source": "Part:P-2114",
+      "target": "Supplier:ВентПром",
       "type": "SUPPLIED_BY",
       "weight": 2,
       "sources": [
