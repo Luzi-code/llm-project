@@ -159,6 +159,66 @@ def _derive_facts(facts: list[str]) -> list[str]:
     return derived
 
 
+def _check_compatibility(
+    kb: KnowledgeBase,
+    part_id: str,
+    model: str,
+) -> dict:
+    """Проверяет совместимость детали по HAS_PART и REPLACED_BY."""
+    graph = kb.graph
+
+    model_node = f"Model:{model.strip().upper()}"
+    part_node = f"Part:{part_id.strip().upper()}"
+
+    if model_node not in graph:
+        return {
+            "compatible": False,
+            "error": f"Модель {model} не найдена в графе знаний.",
+        }
+
+    if part_node not in graph:
+        return {
+            "compatible": False,
+            "error": f"Деталь {part_id} не найдена в графе знаний.",
+        }
+
+    pending = [target for _, target, data in graph.out_edges(model_node, data=True) if data.get("type") == "HAS_PART"]
+
+    visited: set[str] = set()
+
+    while pending:
+        current = pending.pop()
+
+        if current in visited:
+            continue
+
+        visited.add(current)
+
+        if current == part_node:
+            return {"compatible": True}
+
+        for _, target, data in graph.out_edges(current, data=True):
+            if data.get("type") == "REPLACED_BY":
+                if target not in visited:
+                    pending.append(target)
+
+    return {
+        "compatible": False,
+        "error": (f"Совместимость детали {part_id} с моделью {model} не подтверждена графом знаний."),
+    }
+
+
+class AgentTools(dict):
+    """Словарь инструментов с программной проверкой совместимости."""
+
+    def __init__(self, tools: dict, kb: KnowledgeBase):
+        super().__init__(tools)
+        self._kb = kb
+
+    def check_compatibility(self, part_id: str, model: str) -> dict:
+        return _check_compatibility(self._kb, part_id, model)
+
+
 def build_tools(kb: KnowledgeBase, llm: LLMClient, erp: ErpClient) -> dict[str, Callable[..., dict]]:
     """Возвращает пять инструментов с проверкой аргументов."""
 
@@ -204,10 +264,13 @@ def build_tools(kb: KnowledgeBase, llm: LLMClient, erp: ErpClient) -> dict[str, 
             return {"error": "Не указана модель оборудования"}
         return _erp_call(erp.create_order, part_id=part_id, warehouse=warehouse, qty=qty, model=model)
 
-    return {
-        "search_knowledge": search_knowledge,
-        "summarize_topic": summarize_topic,
-        "check_stock": check_stock,
-        "get_price": get_price,
-        "create_service_order": create_service_order,
-    }
+    return AgentTools(
+        {
+            "search_knowledge": search_knowledge,
+            "summarize_topic": summarize_topic,
+            "check_stock": check_stock,
+            "get_price": get_price,
+            "create_service_order": create_service_order,
+        },
+        kb,
+    )

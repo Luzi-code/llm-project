@@ -4,7 +4,7 @@ import json
 import re
 from collections.abc import Callable
 
-from assistant.agent.tools import TOOL_SCHEMAS
+from assistant.agent.tools import TOOL_SCHEMAS, AgentTools
 from assistant.graphrag.search import REFUSAL, is_refusal
 from assistant.infra.erp_client import ErpUnavailable
 from assistant.infra.grounding import find_codes, normalize_code
@@ -245,6 +245,17 @@ def run_agent(
                     "Уточните количество деталей для заказа. Укажите одно положительное целое число, например: 3 шт."
                 )
                 return output
+            if error is None and call.name == "create_service_order" and isinstance(tools, AgentTools):
+                compatibility = tools.check_compatibility(
+                    part_id=args["part_id"],
+                    model=args["model"],
+                )
+
+                if not compatibility["compatible"]:
+                    step.error = compatibility["error"]
+                    step.result = compatibility
+                    output.answer = f"{step.error} Уточните модель оборудования или каталожный номер. Заказ не создан."
+                    return output
             if error is None and call.name == "create_service_order":
                 stock_key = json.dumps(
                     [
