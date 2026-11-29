@@ -204,6 +204,20 @@ def run_agent(
         {"role": "user", "content": question},
     ]
     output = AgentResult("")
+
+    if isinstance(tools, AgentTools):
+        ambiguity = tools.check_ambiguity(question)
+
+        if ambiguity is not None:
+            models = ", ".join(ambiguity["models"])
+            output.answer = (
+                "Для указанного компонента существует несколько "
+                "подходящих деталей. Уточните модель оборудования, "
+                "чтобы определить правильный каталожный номер. "
+                f"Возможные модели: {models}."
+            )
+            return output
+
     limit_reached = False
     results: list[dict] = []
     cache: dict[str, dict] = {}

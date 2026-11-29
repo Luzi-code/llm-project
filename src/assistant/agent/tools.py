@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 from assistant.graphrag.search import global_search, local_search
 from assistant.infra.erp_client import ErpClient, ErpNotFound, ErpRejected
+from assistant.infra.grounding import code_type, find_codes, find_names
 from assistant.infra.llm import LLMClient
 from assistant.infra.schemas import KnowledgeBase
 
@@ -208,6 +209,112 @@ def _check_compatibility(
     }
 
 
+def _check_ambiguity(kb: KnowledgeBase, question: str) -> dict | None:
+    """Определяет неоднозначность при подборе конкретной детали."""
+    text = question.casefold()
+
+    # Не вмешиваемся в обзорные запросы и сравнения.
+    if re.search(
+        r"\b(?:все|всех|список|перечень|сравни\w*|"
+        r"перечисли\w*|статистик\w*)\b",
+        text,
+    ):
+        return None
+
+    # Проверяем намерение подобрать или заказать деталь.
+    if not re.search(
+        r"\b(?:заказ\w*|подбер\w*|подобр\w*|"
+        r"купить|приобрести|заменить)\b",
+        text,
+    ):
+        return None
+
+    codes = find_codes(question)
+
+    # Если модель или артикул известны, продолжаем обычный поиск.
+    if any(code_type(code) in {"Model", "Part"} for code in codes):
+        return None
+
+    graph = kb.graph
+    names = find_names(question, kb.vocabulary)
+
+    components = {f"Component:{name}" for kind, name in names if kind == "Component"}
+
+    lines = {f"ProductLine:{name}" for kind, name in names if kind == "ProductLine"}
+
+    # Определяем компонент также по коду ошибки.
+    for code in codes:
+        if code_type(code) != "ErrorCode":
+            continue
+
+        node = f"ErrorCode:{code}"
+
+        if node not in graph:
+            continue
+
+        for _, target, data in graph.out_edges(node, data=True):
+            if data.get("type") == "INDICATES":
+                components.add(target)
+
+    if not components:
+        return None
+
+    candidates: dict[str, set[str]] = {}
+
+    for component in components:
+        if component not in graph:
+            continue
+
+        for part, _, data in graph.in_edges(component, data=True):
+            if data.get("type") != "IS_A":
+                continue
+
+            for model, _, relation in graph.in_edges(part, data=True):
+                if relation.get("type") != "HAS_PART":
+                    continue
+
+                if lines and not any(
+                    target in lines and edge.get("type") == "BELONGS_TO"
+                    for _, target, edge in graph.out_edges(model, data=True)
+                ):
+                    continue
+
+                current = part
+                visited: set[str] = set()
+
+                while True:
+                    if current in visited:
+                        break
+
+                    visited.add(current)
+
+                    replacements = {
+                        target
+                        for _, target, edge in graph.out_edges(current, data=True)
+                        if edge.get("type") == "REPLACED_BY"
+                    }
+
+                    if not replacements:
+                        candidates.setdefault(current, set()).add(model)
+                        break
+
+                    if len(replacements) != 1:
+                        break
+
+                    current = next(iter(replacements))
+
+    if len(candidates) <= 1:
+        return None
+
+    models = sorted({model.split(":", 1)[1] for matching_models in candidates.values() for model in matching_models})
+
+    return {
+        "ambiguous": True,
+        "models": models,
+        "candidate_count": len(candidates),
+    }
+
+
 class AgentTools(dict):
     """Словарь инструментов с программной проверкой совместимости."""
 
@@ -217,6 +324,9 @@ class AgentTools(dict):
 
     def check_compatibility(self, part_id: str, model: str) -> dict:
         return _check_compatibility(self._kb, part_id, model)
+
+    def check_ambiguity(self, question: str) -> dict | None:
+        return _check_ambiguity(self._kb, question)
 
 
 def build_tools(kb: KnowledgeBase, llm: LLMClient, erp: ErpClient) -> dict[str, Callable[..., dict]]:
