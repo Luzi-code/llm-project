@@ -12,6 +12,18 @@ from assistant.infra.schemas import MAP_SCHEMA, Answer, KnowledgeBase
 REFUSAL = "В базе знаний не найдено достаточно данных для ответа."
 
 
+def is_refusal(text: str) -> bool:
+    """Распознаёт пустой ответ или явный отказ базы знаний."""
+    normalized = " ".join(text.casefold().split()).strip()
+
+    if not normalized:
+        return True
+
+    normalized = normalized.rstrip(".!?")
+
+    return normalized == "в базе знаний не найдено" or normalized.startswith("в базе знаний не найдено ")
+
+
 def local_search(question: str, kb: KnowledgeBase, llm: LLMClient) -> Answer:
     """Отбирает факты по путям между опорными сущностями или их окрестности."""
     graph = kb.graph
@@ -41,9 +53,12 @@ def local_search(question: str, kb: KnowledgeBase, llm: LLMClient) -> Answer:
                 for u, v in zip(path[:-1], path[1:], strict=True):
                     add_edge(u, v)
 
+    if len(anchors) > 1 and not edges:
+        return Answer(REFUSAL, refused=True)
+
     pending = sorted(
         {node for edge in edges for node in edge if graph.nodes[node]["type"] == "Part"}
-        | {node for node in anchors if graph.nodes[node]["type"] == "Part"}
+        | {node for node in anchors if len(anchors) == 1 and graph.nodes[node]["type"] == "Part"}
     )
     visited = set()
     while pending:
@@ -123,7 +138,7 @@ def local_search(question: str, kb: KnowledgeBase, llm: LLMClient) -> Answer:
         ]
     )
     text = reply.content.strip()
-    refused = not text or text.casefold().rstrip(".") == REFUSAL.casefold().rstrip(".")
+    refused = is_refusal(text)
 
     return Answer(
         REFUSAL if refused else text,
@@ -245,7 +260,7 @@ def global_search(question: str, kb: KnowledgeBase, llm: LLMClient) -> Answer:
         )
 
     return Answer(
-        reply.content or REFUSAL,
+        REFUSAL if is_refusal(reply.content) else reply.content,
         sorted(sources),
-        refused=not reply.content.strip() or "не найдено" in reply.content.lower(),
+        refused=is_refusal(reply.content),
     )

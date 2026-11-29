@@ -1,6 +1,7 @@
 """Извлечение сущностей и связей из чанка. Требование FR-1."""
 
 import json
+import re
 
 from assistant.infra.grounding import KINDS, canonical_name, code_type, find_codes, find_names, load_vocabulary
 from assistant.infra.llm import LLMClient
@@ -108,6 +109,70 @@ P-3126 (реле давления) снята с производства. Вм�
 """
 
 
+def _extract_explicit_relations(text: str) -> list[dict[str, str]]:
+    """Извлекает явно выраженные структурные связи из документа."""
+    relations = []
+
+    # BELONGS_TO: явная принадлежность модели продуктовой линейке.
+    for match in re.finditer(
+        r"([A-ZА-Я]{2}-\d{3})\s+входит\s+в\s+линейку\s+[«\"]([^»\"\n]+)[»\"]",
+        text,
+        flags=re.IGNORECASE,
+    ):
+        model, product_line = match.groups()
+
+        relations.append(
+            {
+                "subject_type": "Model",
+                "subject": model,
+                "type": "BELONGS_TO",
+                "object_type": "ProductLine",
+                "object": product_line,
+            }
+        )
+
+    # HAS_PART: детали из раздела «Состав узлов».
+    sections = re.finditer(
+        r"^##\s+Состав узлов[ \t]*\n(.*?)(?=^#{1,6}\s|\Z)",
+        text,
+        flags=re.MULTILINE | re.DOTALL | re.IGNORECASE,
+    )
+
+    for section in sections:
+        section_text = section.group(1)
+
+        model_match = re.search(
+            r"В\s+([A-ZА-Я]{2}-\d{3})\s+установлены\s+следующие\s+узлы",
+            section_text,
+            flags=re.IGNORECASE,
+        )
+
+        if model_match is None:
+            continue
+
+        model = model_match.group(1)
+
+        for line in section_text.splitlines():
+            if not line.lstrip().startswith(("-", "*")):
+                continue
+
+            for part in find_codes(line):
+                if code_type(part) != "Part":
+                    continue
+
+                relations.append(
+                    {
+                        "subject_type": "Model",
+                        "subject": model,
+                        "type": "HAS_PART",
+                        "object_type": "Part",
+                        "object": part,
+                    }
+                )
+
+    return relations
+
+
 def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
     """Возвращает сущности и связи чанка строго по схеме графа.
 
@@ -205,6 +270,25 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
             ):
                 raise ValueError("Ожидались массивы entities и relations")
 
+            required_fields = {
+                "entities": ("type", "name"),
+                "relations": (
+                    "subject_type",
+                    "subject",
+                    "type",
+                    "object_type",
+                    "object",
+                ),
+            }
+
+            for section, fields in required_fields.items():
+                for item in data[section]:
+                    if not isinstance(item, dict):
+                        raise ValueError(f"Элемент {section} должен быть объектом")
+
+                    if any(not isinstance(item.get(field), str) or not item[field].strip() for field in fields):
+                        raise ValueError(f"Некорректные поля элемента {section}")
+
             break
 
         except Exception as exc:
@@ -216,6 +300,8 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
             )
     else:
         return result
+
+    data["relations"].extend(_extract_explicit_relations(chunk.text))
 
     entities = {}
     for item in data["relations"]:
@@ -285,6 +371,14 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
         if not subject or not object_ or not relation.matches_schema():
             result.dropped += 1
             continue
-    result.relations = sorted(relations, key=lambda r: (r.subject.node_id, r.type, r.object.node_id))
+    result.entities = sorted(
+        entities.values(),
+        key=lambda entity: entity.node_id,
+    )
+
+    result.relations = sorted(
+        relations,
+        key=lambda r: (r.subject.node_id, r.type, r.object.node_id),
+    )
 
     return result

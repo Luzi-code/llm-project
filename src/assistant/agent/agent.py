@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable
 
 from assistant.agent.tools import TOOL_SCHEMAS
+from assistant.graphrag.search import REFUSAL, is_refusal
 from assistant.infra.erp_client import ErpUnavailable
 from assistant.infra.grounding import find_codes, normalize_code
 from assistant.infra.llm import LLMClient, tool_message
@@ -14,6 +15,21 @@ _NUMBER = r"\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?"
 _PRICE = re.compile(rf"({_NUMBER})\s*(?:руб\b|рубл\w*|₽|RUB\b)", re.I)
 _QTY = re.compile(rf"({_NUMBER})\s*(?:шт\b|штук\w*|единиц\w*)", re.I)
 _ORDER = re.compile(r"\bSO-\d+\b", re.I)
+_PRICE_LABEL = re.compile(
+    rf"\b(?:цена|стоимость|стоит)\s*[:=–—-]?\s*({_NUMBER})(?![\d.,]\d)",
+    re.I,
+)
+
+_QTY_LABEL = re.compile(
+    rf"\b(?:остаток|остатки|в наличии|на складе)"
+    rf"\s*[:=–—-]?\s*({_NUMBER})(?![\d.,]\d)",
+    re.I,
+)
+
+_QTY_EXTENDED = re.compile(
+    rf"({_NUMBER})\s*(?:детал(?:ь|и|ей)\b)",
+    re.I,
+)
 
 
 def _number(raw: str) -> float:
@@ -21,14 +37,86 @@ def _number(raw: str) -> float:
 
 
 def _quantity_named(question: str, qty: object) -> bool:
+    """Проверяет явно указанное положительное количество деталей."""
     if type(qty) is not int or qty <= 0:
         return False
 
-    text = _PRICE.sub("", question)
+    text = _PRICE.sub(" ", question.casefold())
 
-    # Ищем количество, явно указанное с единицей измерения.
-    quantities = _QTY.findall(text)
-    return any(_number(value) == qty for value in quantities)
+    # Исключаем каталожные номера и другие коды оборудования.
+    text = re.sub(r"\b[a-zа-яё]+[-–—]\d+[a-zа-яё]*\b", " ", text)
+
+    units = (
+        r"(?:шт\b|штук[аи]?\b|единиц[аы]?\b|"
+        r"детал(?:ь|и|ей)\b|"
+        r"датчик(?:а|ов)?\b|"
+        r"компрессор(?:а|ов)?\b|"
+        r"вентилятор(?:а|ов)?\b|"
+        r"контроллер(?:а|ов)?\b|"
+        r"насос(?:а|ов)?\b|реле\b)"
+    )
+
+    pattern = rf"(?<![\w.,])([+\-−–—]?\s*{_NUMBER})\s*{units}"
+
+    quantities = set()
+
+    # Обрабатываем количества, указанные цифрами.
+    for match in re.finditer(pattern, text):
+        raw = match.group(1).strip()
+        prefix = text[: match.start()].rstrip()
+
+        if re.search(r"\b(?:не|минус)$", prefix):
+            return False
+
+        if raw.startswith(("-", "−", "–", "—")):
+            return False
+
+        value = _number(raw)
+
+        if value <= 0 or not value.is_integer():
+            return False
+
+        quantities.add(int(value))
+
+    words = {
+        "один": 1,
+        "одна": 1,
+        "одну": 1,
+        "два": 2,
+        "две": 2,
+        "три": 3,
+        "четыре": 4,
+        "пять": 5,
+        "шесть": 6,
+        "семь": 7,
+        "восемь": 8,
+        "девять": 9,
+        "десять": 10,
+    }
+
+    word_pattern = rf"\b({'|'.join(words)})\s+{units}"
+
+    # Обрабатываем количества, указанные прописью.
+    for match in re.finditer(word_pattern, text):
+        prefix = text[: match.start()].rstrip()
+
+        if re.search(
+            r"(?:\b(?:минус|не|десять|одиннадцать|двенадцать|"
+            r"тринадцать|четырнадцать|пятнадцать|шестнадцать|"
+            r"семнадцать|восемнадцать|девятнадцать|"
+            r"двадцать|тридцать|сорок|пятьдесят|шестьдесят|"
+            r"семьдесят|восемьдесят|девяносто|"
+            r"сто|двести|триста|четыреста|пятьсот|"
+            r"шестьсот|семьсот|восемьсот|девятьсот|"
+            r"тысяча|тысячи|тысяч|миллион|миллиона|миллионов)"
+            r"|[-−–—])$",
+            prefix,
+        ):
+            return False
+
+        quantities.add(words[match.group(1)])
+
+    return quantities == {qty}
 
 
 def _trusted_results(results: list[dict]) -> list[dict]:
@@ -37,21 +125,35 @@ def _trusted_results(results: list[dict]) -> list[dict]:
 
 
 def _grounded(answer: str, question: str, results: list[dict]) -> bool:
+    """Проверяет подтверждение кодов, номеров заказов, цен и остатков."""
     results = _trusted_results(results)
     evidence = question + "\n" + json.dumps(results, ensure_ascii=False)
+
     if not set(find_codes(answer)) <= set(find_codes(evidence)):
         return False
+
     if not set(_ORDER.findall(answer.upper())) <= set(_ORDER.findall(evidence.upper())):
         return False
-    for pattern, key in ((_PRICE, "price_rub"), (_QTY, "qty")):
-        allowed = {_number(x) for x in pattern.findall(question)}
+
+    checks = (
+        ((_PRICE, _PRICE_LABEL), "price_rub"),
+        ((_QTY, _QTY_LABEL, _QTY_EXTENDED), "qty"),
+    )
+
+    for patterns, key in checks:
+        allowed = {_number(value) for pattern in patterns for value in pattern.findall(question)}
+
         for result in results:
             value = result.get(key)
+
             if type(value) in (int, float):
                 allowed.add(value)
-            allowed.update(_number(x) for x in pattern.findall(str(result.get("answer", ""))))
-        if any(_number(x) not in allowed for x in pattern.findall(answer)):
+
+        claimed = {_number(value) for pattern in patterns for value in pattern.findall(answer)}
+
+        if not claimed <= allowed:
             return False
+
     return True
 
 
@@ -102,6 +204,7 @@ def run_agent(
         {"role": "user", "content": question},
     ]
     output = AgentResult("")
+    limit_reached = False
     results: list[dict] = []
     cache: dict[str, dict] = {}
     schemas = {s["function"]["name"]: s["function"]["parameters"] for s in TOOL_SCHEMAS}
@@ -136,7 +239,12 @@ def run_agent(
             ):
                 error = "Номер детали не подтверждён. Вызови search_knowledge."
             elif call.name == "create_service_order" and not _quantity_named(question, args["qty"]):
-                error = "Уточни количество деталей у пользователя."
+                step.error = "Уточни количество деталей у пользователя."
+                step.result = {"error": step.error}
+                output.answer = (
+                    "Уточните количество деталей для заказа. Укажите одно положительное целое число, например: 3 шт."
+                )
+                return output
             if error is None and call.name == "create_service_order" and not confirm:
                 output.needs_confirmation = True
                 output.pending_action = {"tool": call.name, "args": args}
@@ -166,8 +274,9 @@ def run_agent(
                 output.sources = sorted(set(output.sources) | set(result.get("sources", [])))
             messages.append(tool_message(call, result))
     else:
+        limit_reached = True
         messages.append({"role": "user", "content": "Лимит шагов исчерпан. Ответь только по полученным данным."})
-        output.answer = llm.chat(messages).content + "\nРабота прервана: достигнут лимит шагов."
+        output.answer = llm.chat(messages).content
     if not _grounded(output.answer, question, results):
         messages.append({"role": "assistant", "content": output.answer})
         messages.append(
@@ -181,19 +290,31 @@ def run_agent(
         output.refused = True
 
     if not output.answer.strip():
-        output.answer = "В базе знаний не найдено."
-        output.refused = True
+        output.answer = REFUSAL
 
-    if output.answer.strip().casefold().rstrip(".") in {
-        "в базе знаний не найдено",
-        "в базе знаний не найдено достаточно данных для ответа",
-        "в базе знаний не найдено подтверждения ответа",
-    }:
+    if is_refusal(output.answer):
         output.refused = True
-    if any(s.error == "Данные ERP получить не удалось." for s in output.steps):
-        if "данные erp получить не удалось" not in output.answer.lower():
-            output.answer += "\nДанные ERP получить не удалось."
+    erp_errors = sorted(
+        {
+            step.error
+            for step in output.steps
+            if step.error
+            and (
+                step.error == "Данные ERP получить не удалось."
+                or step.error.startswith("Данных в ERP нет:")
+                or step.error.startswith("ERP отклонила запрос:")
+            )
+        }
+    )
+
+    for error in erp_errors:
+        if error.casefold() not in output.answer.casefold():
+            output.answer += f"\n{error}"
     for result in results:
         if result.get("order_id") and result["order_id"] not in output.answer:
             output.answer += f"\nЗаказ {result['order_id']} создан."
+
+    if limit_reached:
+        output.answer += "\nРабота прервана: достигнут лимит шагов."
+
     return output
