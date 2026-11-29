@@ -1,9 +1,25 @@
 """Извлечение сущностей и связей из чанка. Требование FR-1."""
 
-from assistant.infra.llm import LLMClient
-from assistant.infra.schemas import Chunk, Entity, ExtractionResult, EXTRACTION_SCHEMA, RELATION_SIGNATURES, Relation, ENTITY_TYPES
-from assistant.infra.grounding import find_codes, canonical_name, load_vocabulary, find_names, KINDS, code_type
 import json
+
+from assistant.infra.grounding import (
+    KINDS,
+    canonical_name,
+    code_type,
+    find_codes,
+    find_names,
+    load_vocabulary,
+)
+from assistant.infra.llm import LLMClient
+from assistant.infra.schemas import (
+    ENTITY_TYPES,
+    EXTRACTION_SCHEMA,
+    RELATION_SIGNATURES,
+    Chunk,
+    Entity,
+    ExtractionResult,
+    Relation,
+)
 
 ex_1="""миксер AR-210 содержит датчик температуры P-1099:
                     Ответ:{
@@ -21,7 +37,8 @@ ex_1="""миксер AR-210 содержит датчик температуры
                         """
 
 ex_2 = '''#Регламент SP-108: Замена вентилятора испарителя
-                        Регламент SP-108 применяется при ошибке E-24. Ошибка E-24 указывает на отказ узла «вентилятор испарителя». Норма времени – 55 минут."
+                        Регламент SP-108 применяется при ошибке E-24. Ошибка E-24 указывает 
+                        на отказ узла «вентилятор испарителя». Норма времени – 55 минут."
                     Ответ:{
                         "entities": [
                             {"type": "ErrorCode", "name": "E-24"},
@@ -44,7 +61,8 @@ ex_3 = '''Отчёт о выезде R-2025-026
 
                         Оборудование: витрина ar-320. На панели горел код Е-14, обрыв цепи датчика.
 
-                        Диагностика показала отказ узла: датчик температуры. Узел заменён, оборудование запущено, температура вышла на режим за 50 минут.
+                        Диагностика показала отказ узла: датчик температуры. Узел заменён, оборудование
+                          запущено, температура вышла на режим за 50 минут.
             Ответ:{
                         "entities": [
                             {"type": "ErrorCode", "name": "Е-14"},
@@ -68,7 +86,8 @@ ex_3 = '''Отчёт о выезде R-2025-026
 
 ex_4 = ''' Текст: # Сервисный бюллетень SB-2025-07
 P-3126 (реле давления) снята с производства. Вместо неё устанавливается P-3126B.
-Поставщик детали P-3126B – «АвтоматикаСевер». Детали взаимозаменяемы по посадочным местам и разъёмам, доработка оборудования не требуется.
+Поставщик детали P-3126B – «АвтоматикаСевер». Детали взаимозаменяемы по посадочным местам 
+и разъёмам, доработка оборудования не требуется.
 Новые заказы оформляются только на P-3126B.
 Ответ:{
                 "entities": [
@@ -151,7 +170,8 @@ def extract_chunk(chunk: Chunk, llm: LLMClient) -> ExtractionResult:
                     "Проверь текст на наличие каждого допустимого типа связи. Возможные виды сущностей:"
                     f"{ENTITY_TYPES}\n"
                     f"Допустимые названия сущностей ProductLine, Component, Supplier: {vocabulary_text}\n"
-                    f"Если в тексте встречается последовательность из букв и цифр описанная в {KINDS}, это явный указатель на сущность из Model, Part, ErrorCode или Procedure. Их всех нужно добавить"
+                    f"Если в тексте встречается последовательность из букв и цифр описанная в {KINDS}, это "
+                    "явный указатель на сущность из Model, Part, ErrorCode или Procedure. Их всех нужно добавить"
                     "Помимо текста анализируй заголовок "
                     "Возможные виды связей:"
                     f"{RELATION_SIGNATURES}\n"
