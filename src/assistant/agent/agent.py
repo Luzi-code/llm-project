@@ -245,6 +245,48 @@ def run_agent(
                     "Уточните количество деталей для заказа. Укажите одно положительное целое число, например: 3 шт."
                 )
                 return output
+            if error is None and call.name == "create_service_order":
+                stock_key = json.dumps(
+                    [
+                        "check_stock",
+                        {
+                            "part_id": args["part_id"],
+                            "warehouse": args["warehouse"],
+                        },
+                    ],
+                    sort_keys=True,
+                    ensure_ascii=False,
+                )
+                stock = cache.get(stock_key)
+
+                if stock is not None:
+                    if stock.get("error") or type(stock.get("qty")) is not int:
+                        step.error = "Складской остаток не подтверждён."
+                        step.result = {"error": step.error}
+                        output.answer = "Не удалось подтвердить наличие детали на складе. Заказ не создан."
+                        return output
+
+                    if stock.get("discontinued") is True:
+                        step.error = "Деталь снята с производства."
+                        step.result = {"error": step.error}
+                        output.answer = (
+                            f"Деталь {args['part_id']} снята с производства. Необходимо подобрать актуальную замену."
+                        )
+                        return output
+
+                    if stock["qty"] < args["qty"]:
+                        shortage = args["qty"] - stock["qty"]
+                        step.error = "Недостаточный складской остаток."
+                        step.result = {"error": step.error}
+                        output.answer = (
+                            f"На складе «{args['warehouse']}» доступно "
+                            f"{stock['qty']} шт. детали {args['part_id']}. "
+                            f"Запрошено: {args['qty']} шт. "
+                            f"Не хватает: {shortage} шт. "
+                            "Уточните количество или выберите другой склад. "
+                            "Заказ не создан."
+                        )
+                        return output
             if error is None and call.name == "create_service_order" and not confirm:
                 output.needs_confirmation = True
                 output.pending_action = {"tool": call.name, "args": args}
