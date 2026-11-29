@@ -4,24 +4,6 @@
   },
   "nodes": [
     {
-      "id": "Part:P-1046",
-      "type": "Part",
-      "name": "P-1046",
-      "sources": [
-        "bulletin_SB-2025-01.md#0",
-        "manual_AR-210.md#0",
-        "manual_AR-220.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-1046B",
-      "type": "Part",
-      "name": "P-1046B",
-      "sources": [
-        "bulletin_SB-2025-01.md#0"
-      ]
-    },
-    {
       "id": "Component:вентилятор испарителя",
       "type": "Component",
       "name": "вентилятор испарителя",
@@ -55,6 +37,24 @@
       ]
     },
     {
+      "id": "Part:P-1046",
+      "type": "Part",
+      "name": "P-1046",
+      "sources": [
+        "bulletin_SB-2025-01.md#0",
+        "manual_AR-210.md#0",
+        "manual_AR-220.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-1046B",
+      "type": "Part",
+      "name": "P-1046B",
+      "sources": [
+        "bulletin_SB-2025-01.md#0"
+      ]
+    },
+    {
       "id": "Supplier:ВентПром",
       "type": "Supplier",
       "name": "ВентПром",
@@ -73,24 +73,6 @@
         "manual_GS-420.md#0",
         "manual_GS-510.md#0",
         "manual_GS-520.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-1118",
-      "type": "Part",
-      "name": "P-1118",
-      "sources": [
-        "bulletin_SB-2025-02.md#0",
-        "manual_AR-310.md#0",
-        "manual_AR-320.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-1118B",
-      "type": "Part",
-      "name": "P-1118B",
-      "sources": [
-        "bulletin_SB-2025-02.md#0"
       ]
     },
     {
@@ -132,6 +114,24 @@
       ]
     },
     {
+      "id": "Part:P-1118",
+      "type": "Part",
+      "name": "P-1118",
+      "sources": [
+        "bulletin_SB-2025-02.md#0",
+        "manual_AR-310.md#0",
+        "manual_AR-320.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-1118B",
+      "type": "Part",
+      "name": "P-1118B",
+      "sources": [
+        "bulletin_SB-2025-02.md#0"
+      ]
+    },
+    {
       "id": "Supplier:ТермоПрибор",
       "type": "Supplier",
       "name": "ТермоПрибор",
@@ -151,24 +151,6 @@
         "manual_GS-420.md#0",
         "manual_GS-510.md#0",
         "manual_GS-520.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-1042",
-      "type": "Part",
-      "name": "P-1042",
-      "sources": [
-        "bulletin_SB-2025-03.md#0",
-        "manual_AR-210.md#0",
-        "manual_AR-220.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-1042B",
-      "type": "Part",
-      "name": "P-1042B",
-      "sources": [
-        "bulletin_SB-2025-03.md#0"
       ]
     },
     {
@@ -198,6 +180,24 @@
       ]
     },
     {
+      "id": "Part:P-1042",
+      "type": "Part",
+      "name": "P-1042",
+      "sources": [
+        "bulletin_SB-2025-03.md#0",
+        "manual_AR-210.md#0",
+        "manual_AR-220.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-1042B",
+      "type": "Part",
+      "name": "P-1042B",
+      "sources": [
+        "bulletin_SB-2025-03.md#0"
+      ]
+    },
+    {
       "id": "Supplier:ХолодКомплект",
       "type": "Supplier",
       "name": "ХолодКомплект",
@@ -215,25 +215,6 @@
         "manual_GS-420.md#0",
         "manual_GS-510.md#0",
         "manual_GS-520.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-2054",
-      "type": "Part",
-      "name": "P-2054",
-      "sources": [
-        "bulletin_SB-2025-04.md#0",
-        "manual_BZ-110.md#0",
-        "manual_BZ-120.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-2054B",
-      "type": "Part",
-      "name": "P-2054B",
-      "sources": [
-        "bulletin_SB-2025-04.md#0",
-        "bulletin_SB-2025-08.md#0"
       ]
     },
     {
@@ -259,21 +240,22 @@
       ]
     },
     {
-      "id": "Part:P-2110",
+      "id": "Part:P-2054",
       "type": "Part",
-      "name": "P-2110",
+      "name": "P-2054",
       "sources": [
-        "bulletin_SB-2025-05.md#0",
-        "manual_BZ-210.md#0",
-        "manual_BZ-220.md#0"
+        "bulletin_SB-2025-04.md#0",
+        "manual_BZ-110.md#0",
+        "manual_BZ-120.md#0"
       ]
     },
     {
-      "id": "Part:P-2110B",
+      "id": "Part:P-2054B",
       "type": "Part",
-      "name": "P-2110B",
+      "name": "P-2054B",
       "sources": [
-        "bulletin_SB-2025-05.md#0"
+        "bulletin_SB-2025-04.md#0",
+        "bulletin_SB-2025-08.md#0"
       ]
     },
     {
@@ -312,6 +294,24 @@
       ]
     },
     {
+      "id": "Part:P-2110",
+      "type": "Part",
+      "name": "P-2110",
+      "sources": [
+        "bulletin_SB-2025-05.md#0",
+        "manual_BZ-210.md#0",
+        "manual_BZ-220.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-2110B",
+      "type": "Part",
+      "name": "P-2110B",
+      "sources": [
+        "bulletin_SB-2025-05.md#0"
+      ]
+    },
+    {
       "id": "Supplier:КомпрессорМаш",
       "type": "Supplier",
       "name": "КомпрессорМаш",
@@ -329,25 +329,6 @@
         "manual_GS-420.md#0",
         "manual_GS-510.md#0",
         "manual_GS-520.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-3062",
-      "type": "Part",
-      "name": "P-3062",
-      "sources": [
-        "bulletin_SB-2025-06.md#0",
-        "manual_GS-410.md#0",
-        "manual_GS-420.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-3062B",
-      "type": "Part",
-      "name": "P-3062B",
-      "sources": [
-        "bulletin_SB-2025-06.md#0",
-        "bulletin_SB-2025-09.md#0"
       ]
     },
     {
@@ -377,6 +358,25 @@
       ]
     },
     {
+      "id": "Part:P-3062",
+      "type": "Part",
+      "name": "P-3062",
+      "sources": [
+        "bulletin_SB-2025-06.md#0",
+        "manual_GS-410.md#0",
+        "manual_GS-420.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-3062B",
+      "type": "Part",
+      "name": "P-3062B",
+      "sources": [
+        "bulletin_SB-2025-06.md#0",
+        "bulletin_SB-2025-09.md#0"
+      ]
+    },
+    {
       "id": "Supplier:ГидроТех",
       "type": "Supplier",
       "name": "ГидроТех",
@@ -387,24 +387,6 @@
         "manual_GS-420.md#0",
         "manual_GS-510.md#0",
         "manual_GS-520.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-3126",
-      "type": "Part",
-      "name": "P-3126",
-      "sources": [
-        "bulletin_SB-2025-07.md#0",
-        "manual_GS-510.md#0",
-        "manual_GS-520.md#0"
-      ]
-    },
-    {
-      "id": "Part:P-3126B",
-      "type": "Part",
-      "name": "P-3126B",
-      "sources": [
-        "bulletin_SB-2025-07.md#0"
       ]
     },
     {
@@ -445,6 +427,24 @@
       ]
     },
     {
+      "id": "Part:P-3126",
+      "type": "Part",
+      "name": "P-3126",
+      "sources": [
+        "bulletin_SB-2025-07.md#0",
+        "manual_GS-510.md#0",
+        "manual_GS-520.md#0"
+      ]
+    },
+    {
+      "id": "Part:P-3126B",
+      "type": "Part",
+      "name": "P-3126B",
+      "sources": [
+        "bulletin_SB-2025-07.md#0"
+      ]
+    },
+    {
       "id": "Supplier:АвтоматикаСевер",
       "type": "Supplier",
       "name": "АвтоматикаСевер",
@@ -481,16 +481,6 @@
       ]
     },
     {
-      "id": "Part:P-1014",
-      "type": "Part",
-      "name": "P-1014",
-      "sources": [
-        "bulletin_SB-2025-10.md#0",
-        "manual_AR-210.md#0",
-        "manual_AR-220.md#0"
-      ]
-    },
-    {
       "id": "Component:вентилятор конденсатора",
       "type": "Component",
       "name": "вентилятор конденсатора",
@@ -524,26 +514,29 @@
       ]
     },
     {
-      "id": "Model:AR-210",
-      "type": "Model",
-      "name": "AR-210",
+      "id": "Part:P-1014",
+      "type": "Part",
+      "name": "P-1014",
       "sources": [
+        "bulletin_SB-2025-10.md#0",
         "manual_AR-210.md#0",
-        "manual_AR-210.md#1",
-        "report_R-2025-012.md#0",
-        "report_R-2025-027.md#0",
-        "report_R-2025-028.md#0"
+        "manual_AR-220.md#0"
       ]
     },
     {
-      "id": "ProductLine:Арктика",
-      "type": "ProductLine",
-      "name": "Арктика",
+      "id": "Component:блок освещения",
+      "type": "Component",
+      "name": "блок освещения",
       "sources": [
         "manual_AR-210.md#0",
+        "manual_AR-210.md#1",
         "manual_AR-220.md#0",
+        "manual_AR-220.md#1",
         "manual_AR-310.md#0",
-        "manual_AR-320.md#0"
+        "manual_AR-310.md#1",
+        "manual_AR-320.md#0",
+        "manual_AR-320.md#1",
+        "procedure_SP-109.md#0"
       ]
     },
     {
@@ -581,19 +574,15 @@
       ]
     },
     {
-      "id": "Component:блок освещения",
-      "type": "Component",
-      "name": "блок освещения",
+      "id": "Model:AR-210",
+      "type": "Model",
+      "name": "AR-210",
       "sources": [
         "manual_AR-210.md#0",
         "manual_AR-210.md#1",
-        "manual_AR-220.md#0",
-        "manual_AR-220.md#1",
-        "manual_AR-310.md#0",
-        "manual_AR-310.md#1",
-        "manual_AR-320.md#0",
-        "manual_AR-320.md#1",
-        "procedure_SP-109.md#0"
+        "report_R-2025-012.md#0",
+        "report_R-2025-027.md#0",
+        "report_R-2025-028.md#0"
       ]
     },
     {
@@ -639,6 +628,17 @@
       "sources": [
         "manual_AR-210.md#0",
         "manual_AR-220.md#0"
+      ]
+    },
+    {
+      "id": "ProductLine:Арктика",
+      "type": "ProductLine",
+      "name": "Арктика",
+      "sources": [
+        "manual_AR-210.md#0",
+        "manual_AR-220.md#0",
+        "manual_AR-310.md#0",
+        "manual_AR-320.md#0"
       ]
     },
     {
@@ -951,6 +951,30 @@
       ]
     },
     {
+      "id": "Component:терморегулирующий вентиль",
+      "type": "Component",
+      "name": "терморегулирующий вентиль",
+      "sources": [
+        "manual_BZ-110.md#0",
+        "manual_BZ-110.md#1",
+        "manual_BZ-120.md#0",
+        "manual_BZ-120.md#1",
+        "manual_BZ-210.md#0",
+        "manual_BZ-210.md#1",
+        "manual_BZ-220.md#0",
+        "manual_BZ-220.md#1",
+        "manual_GS-410.md#0",
+        "manual_GS-410.md#1",
+        "manual_GS-420.md#0",
+        "manual_GS-420.md#1",
+        "manual_GS-510.md#0",
+        "manual_GS-510.md#1",
+        "manual_GS-520.md#0",
+        "manual_GS-520.md#1",
+        "procedure_SP-111.md#0"
+      ]
+    },
+    {
       "id": "Model:BZ-110",
       "type": "Model",
       "name": "BZ-110",
@@ -960,17 +984,6 @@
         "report_R-2025-005.md#0",
         "report_R-2025-014.md#0",
         "report_R-2025-030.md#0"
-      ]
-    },
-    {
-      "id": "ProductLine:Бриз",
-      "type": "ProductLine",
-      "name": "Бриз",
-      "sources": [
-        "manual_BZ-110.md#0",
-        "manual_BZ-120.md#0",
-        "manual_BZ-210.md#0",
-        "manual_BZ-220.md#0"
       ]
     },
     {
@@ -1037,27 +1050,14 @@
       ]
     },
     {
-      "id": "Component:терморегулирующий вентиль",
-      "type": "Component",
-      "name": "терморегулирующий вентиль",
+      "id": "ProductLine:Бриз",
+      "type": "ProductLine",
+      "name": "Бриз",
       "sources": [
         "manual_BZ-110.md#0",
-        "manual_BZ-110.md#1",
         "manual_BZ-120.md#0",
-        "manual_BZ-120.md#1",
         "manual_BZ-210.md#0",
-        "manual_BZ-210.md#1",
-        "manual_BZ-220.md#0",
-        "manual_BZ-220.md#1",
-        "manual_GS-410.md#0",
-        "manual_GS-410.md#1",
-        "manual_GS-420.md#0",
-        "manual_GS-420.md#1",
-        "manual_GS-510.md#0",
-        "manual_GS-510.md#1",
-        "manual_GS-520.md#0",
-        "manual_GS-520.md#1",
-        "procedure_SP-111.md#0"
+        "manual_BZ-220.md#0"
       ]
     },
     {
@@ -1118,9 +1118,9 @@
       ]
     },
     {
-      "id": "Part:P-2154",
+      "id": "Part:P-2114",
       "type": "Part",
-      "name": "P-2154",
+      "name": "P-2114",
       "sources": [
         "manual_BZ-210.md#0",
         "manual_BZ-220.md#0"
@@ -1163,9 +1163,9 @@
       ]
     },
     {
-      "id": "Part:P-2114",
+      "id": "Part:P-2154",
       "type": "Part",
-      "name": "P-2114",
+      "name": "P-2154",
       "sources": [
         "manual_BZ-210.md#0",
         "manual_BZ-220.md#0"
@@ -1193,6 +1193,22 @@
       ]
     },
     {
+      "id": "Component:реле протока",
+      "type": "Component",
+      "name": "реле протока",
+      "sources": [
+        "manual_GS-410.md#0",
+        "manual_GS-410.md#1",
+        "manual_GS-420.md#0",
+        "manual_GS-420.md#1",
+        "manual_GS-510.md#0",
+        "manual_GS-510.md#1",
+        "manual_GS-520.md#0",
+        "manual_GS-520.md#1",
+        "procedure_SP-113.md#0"
+      ]
+    },
+    {
       "id": "Model:GS-410",
       "type": "Model",
       "name": "GS-410",
@@ -1202,17 +1218,6 @@
         "report_R-2025-013.md#0",
         "report_R-2025-019.md#0",
         "report_R-2025-031.md#0"
-      ]
-    },
-    {
-      "id": "ProductLine:Гольфстрим",
-      "type": "ProductLine",
-      "name": "Гольфстрим",
-      "sources": [
-        "manual_GS-410.md#0",
-        "manual_GS-420.md#0",
-        "manual_GS-510.md#0",
-        "manual_GS-520.md#0"
       ]
     },
     {
@@ -1279,19 +1284,14 @@
       ]
     },
     {
-      "id": "Component:реле протока",
-      "type": "Component",
-      "name": "реле протока",
+      "id": "ProductLine:Гольфстрим",
+      "type": "ProductLine",
+      "name": "Гольфстрим",
       "sources": [
         "manual_GS-410.md#0",
-        "manual_GS-410.md#1",
         "manual_GS-420.md#0",
-        "manual_GS-420.md#1",
         "manual_GS-510.md#0",
-        "manual_GS-510.md#1",
-        "manual_GS-520.md#0",
-        "manual_GS-520.md#1",
-        "procedure_SP-113.md#0"
+        "manual_GS-520.md#0"
       ]
     },
     {
@@ -2927,77 +2927,21 @@
     },
     {
       "source": "Model:AR-320",
-      "target": "Component:блок освещения",
-      "type": "FAILED",
-      "weight": 1,
-      "sources": [
-        "manual_AR-320.md#1"
-      ]
-    },
-    {
-      "source": "Model:AR-320",
-      "target": "Component:вентилятор испарителя",
-      "type": "FAILED",
-      "weight": 1,
-      "sources": [
-        "manual_AR-320.md#1"
-      ]
-    },
-    {
-      "source": "Model:AR-320",
-      "target": "Component:вентилятор конденсатора",
-      "type": "FAILED",
-      "weight": 1,
-      "sources": [
-        "manual_AR-320.md#1"
-      ]
-    },
-    {
-      "source": "Model:AR-320",
-      "target": "Component:датчик температуры",
+      "target": "Component:пусковое реле",
       "type": "FAILED",
       "weight": 2,
       "sources": [
-        "manual_AR-320.md#1",
-        "report_R-2025-026.md#0"
-      ]
-    },
-    {
-      "source": "Model:AR-320",
-      "target": "Component:компрессор",
-      "type": "FAILED",
-      "weight": 1,
-      "sources": [
-        "manual_AR-320.md#1"
-      ]
-    },
-    {
-      "source": "Model:AR-320",
-      "target": "Component:контроллер",
-      "type": "FAILED",
-      "weight": 1,
-      "sources": [
-        "manual_AR-320.md#1"
-      ]
-    },
-    {
-      "source": "Model:AR-320",
-      "target": "Component:пусковое реле",
-      "type": "FAILED",
-      "weight": 3,
-      "sources": [
-        "manual_AR-320.md#1",
         "report_R-2025-003.md#0",
         "report_R-2025-010.md#0"
       ]
     },
     {
       "source": "Model:AR-320",
-      "target": "Component:реле давления",
+      "target": "Component:датчик температуры",
       "type": "FAILED",
       "weight": 1,
       "sources": [
-        "manual_AR-320.md#1"
+        "report_R-2025-026.md#0"
       ]
     },
     {
@@ -3502,8 +3446,8 @@
       ]
     },
     {
-      "source": "Part:P-2154",
-      "target": "Component:нагреватель оттайки",
+      "source": "Part:P-2114",
+      "target": "Component:вентилятор конденсатора",
       "type": "IS_A",
       "weight": 2,
       "sources": [
@@ -3512,8 +3456,8 @@
       ]
     },
     {
-      "source": "Part:P-2154",
-      "target": "Supplier:ТермоПрибор",
+      "source": "Part:P-2114",
+      "target": "Supplier:ВентПром",
       "type": "SUPPLIED_BY",
       "weight": 2,
       "sources": [
@@ -3602,8 +3546,8 @@
       ]
     },
     {
-      "source": "Part:P-2114",
-      "target": "Component:вентилятор конденсатора",
+      "source": "Part:P-2154",
+      "target": "Component:нагреватель оттайки",
       "type": "IS_A",
       "weight": 2,
       "sources": [
@@ -3612,8 +3556,8 @@
       ]
     },
     {
-      "source": "Part:P-2114",
-      "target": "Supplier:ВентПром",
+      "source": "Part:P-2154",
+      "target": "Supplier:ТермоПрибор",
       "type": "SUPPLIED_BY",
       "weight": 2,
       "sources": [

@@ -1,6 +1,7 @@
 """Сообщества графа и их сводки. Требование FR-3."""
 
-from collections import Counter
+import re
+from collections import Counter, defaultdict
 
 import networkx as nx
 
@@ -49,11 +50,10 @@ def summarize_community(
 
     entities = []
     facts = []
-    relation_counts = Counter()
+    grouped_relations = defaultdict(list)
     failure_counts = Counter()
     failure_by_model = Counter()
     failure_by_line = Counter()
-    failure_by_model_component = Counter()
 
     for node, attrs in sorted(subgraph.nodes(data=True)):
         entities.append(f"{attrs.get('type', '')}: {attrs.get('name', node)}")
@@ -65,41 +65,45 @@ def summarize_community(
         source = graph.nodes[u].get("name", u)
         target = graph.nodes[v].get("name", v)
 
-        facts.append(f"{source} -{relation}-> {target}; вес: {weight}")
+        if relation == "FAILED":
+            facts.append(f"FAILED: {source} -> {target}: {weight}")
+        elif relation in {"BELONGS_TO", "IS_A", "SUPPLIED_BY", "INDICATES"}:
+            grouped_relations[(relation, target)].append(source)
+        else:
+            grouped_relations[(relation, source)].append(target)
 
-        relation_counts[relation] += weight
         if relation == "FAILED":
             failure_counts[target] += weight
             failure_by_model[source] += weight
-            failure_by_model_component[(source, target)] += weight
 
             for line_node, line_attrs in graph[u].items():
                 if line_attrs["type"] == "BELONGS_TO":
                     line_name = graph.nodes[line_node]["name"]
                     failure_by_line[(line_name, target)] += weight
+    for (relation, anchor), values in sorted(grouped_relations.items()):
+        names = ",".join(sorted(set(values)))
+
+        if relation in {"BELONGS_TO", "IS_A", "SUPPLIED_BY", "INDICATES"}:
+            facts.append(f"{relation}: {names} -> {anchor}")
+        else:
+            facts.append(f"{relation}: {anchor} -> {names}")
+    candidates = [
+        *facts,
+        *(f"Отказы по компонентам: {name} — {count}" for name, count in failure_counts.most_common()),
+        *(f"Отказы по моделям: {name} — {count}" for name, count in failure_by_model.most_common()),
+        *(
+            f"Отказы по линейкам: {line}, {component} — {count}"
+            for (line, component), count in failure_by_line.most_common()
+        ),
+    ]
+
+    if not candidates:
+        candidates = entities.copy()
 
     prompt = "\n".join(
         [
-            f"Число сущностей сообщества: {len(community_nodes)}",
-            f"Число сущностей с учётом соседних узлов: {len(context_nodes)}",
-            f"Число исходящих связей: {len(outgoing_edges)}",
-            "Сущности:",
-            *entities,
-            "Связи и их веса (число чанков):",
-            *facts,
-            "Суммы весов по типам связей:",
-            *(f"{name}: {count}" for name, count in relation_counts.most_common()),
-            "Суммы весов FAILED по компонентам:",
-            *(f"{name}: {count}" for name, count in failure_counts.most_common()),
-            "Суммы весов FAILED по моделям:",
-            *(f"{name}: {count}" for name, count in failure_by_model.most_common()),
-            "Суммы весов FAILED по линейкам и компонентам:",
-            *(f"{line} — {component}: {count}" for (line, component), count in failure_by_line.most_common()),
-            "Суммы весов FAILED по моделям и компонентам:",
-            *(
-                f"{model} — {component}: {count}"
-                for (model, component), count in failure_by_model_component.most_common()
-            ),
+            "Подтверждённые факты:",
+            *(f"{i}. {fact}" for i, fact in enumerate(candidates, start=1)),
         ]
     )
 
@@ -108,31 +112,25 @@ def summarize_community(
             {
                 "role": "system",
                 "content": (
-                    "Ты формируешь информационную сводку графа знаний "
+                    "Ты формируешь сводку сообщества графа знаний "
                     "сервисной службы «ПолярТех».\n"
-                    "Сводка используется для последующего поиска и анализа данных.\n"
-                    "Пиши на русском языке, не более 150 слов.\n"
-                    "Используй компактный структурированный формат.\n"
-                    "Сохраняй конкретные факты, а не общие описания.\n"
-                    "Приоритеты содержания:\n"
-                    "1. Принадлежность моделей к продуктовым линейкам.\n"
-                    "2. Статистика FAILED по линейкам, моделям и компонентам.\n"
-                    "3. Точные цепочки REPLACED_BY со всеми номерами деталей.\n"
-                    "4. Соответствие моделей, деталей и типов компонентов.\n"
-                    "5. Соответствие кодов ошибок, компонентов и регламентов.\n"
-                    "6. Поставщики конкретных деталей.\n"
-                    "Сохраняй точные каталожные номера и названия сущностей.\n"
-                    "Не заменяй перечисления моделей и деталей диапазонами.\n"
-                    "При наличии FAILED сохраняй готовые числовые показатели "
-                    "с указанием соответствующих моделей и линеек.\n"
-                    "Не смешивай статистику разных продуктовых линеек.\n"
-                    "Не суммируй повторно разные представления одной статистики.\n"
-                    "Не путай количество связей с суммой их весов.\n"
-                    "Не трать слова на описание размера сообщества, "
-                    "общего количества узлов и технической структуры графа.\n"
-                    "Используй только переданные факты и готовые числа.\n"
-                    "Не выдумывай данные и не пересчитывай статистику.\n"
-                    "Если какой-либо тип сведений отсутствует, пропусти его."
+                    "Тебе передан пронумерованный список подтверждённых фактов.\n"
+                    "Расположи номера фактов в порядке убывания "
+                    "их информационной ценности для поиска.\n"
+                    "Учитывай следующие категории сведений:\n"
+                    "- принадлежность моделей к продуктовым линейкам;\n"
+                    "- статистика отказов;\n"
+                    "- цепочки замен деталей;\n"
+                    "- соответствие моделей, деталей и компонентов;\n"
+                    "- соответствие ошибок и регламентов;\n"
+                    "- поставщики деталей.\n"
+                    "Сохраняй разнообразие категорий информации.\n"
+                    "Учитывай взаимосвязанные факты, необходимые "
+                    "для многошагового поиска.\n"
+                    "Не переписывай факты и не добавляй новые сведения.\n"
+                    "Верни только номера фактов через запятую "
+                    "в порядке их значимости.\n"
+                    "Каждый номер используй не более одного раза."
                 ),
             },
             {
@@ -142,4 +140,29 @@ def summarize_community(
         ]
     )
 
-    return " ".join(response.content.split()[:150])
+    selected = []
+    seen = set()
+
+    for match in re.findall(r"\b\d+\b", response.content):
+        index = int(match) - 1
+
+        if 0 <= index < len(candidates) and index not in seen:
+            selected.append(index)
+            seen.add(index)
+
+    selected.extend(index for index in range(len(candidates)) if index not in seen)
+
+    summary = []
+    word_count = 0
+
+    for index in selected:
+        fact = candidates[index]
+        fact_words = len(fact.split())
+
+        if word_count + fact_words > 150:
+            continue
+
+        summary.append(fact)
+        word_count += fact_words
+
+    return "\n".join(summary)
