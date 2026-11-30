@@ -1,4 +1,4 @@
-# Ассистент сервисной службы на Graph RAG
+# Ассистент сервисной службы на Graph RAG #
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![Ollama](https://img.shields.io/badge/Ollama-0.15.4-000000?logo=ollama&logoColor=white)
